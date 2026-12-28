@@ -1,4 +1,15 @@
-# Cross-Engine Query Consistency POC (AWS, fully serverless)
+<h1 align="center">
+  <img src=".github/banner.svg" alt="Query Consistency POC: Do two database engines return the same answers?" width="100%">
+</h1>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/AWS-C2410C?style=for-the-badge" alt="AWS">
+  <img src="https://img.shields.io/badge/Terraform-844FBA?style=for-the-badge&logo=terraform&logoColor=white" alt="Terraform">
+  <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Docker-1D63ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker">
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/MySQL-356A8A?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL">
+</p>
 
 Verifies that a set of large queries returns **identical results** across two
 different relational database systems — the cloud-native replacement for an
@@ -23,7 +34,23 @@ Scheduler, CodeBuild, S3, SNS.
 
 ---
 
-## Architecture
+## 🧱 Architecture
+
+```mermaid
+flowchart LR
+    E["EventBridge<br/>daily schedule"]:::a --> P["Prepare queries<br/>Fargate"]:::b --> M["Compare each query in parallel<br/>Step Functions map, Fargate"]:::b
+    M <--> PG[("Aurora PostgreSQL<br/>system A")]:::d
+    M <--> MY[("Aurora MySQL<br/>system B")]:::d
+    M --> G["Aggregate<br/>Fargate"]:::b --> R["Report in S3<br/>and SNS alert"]:::c
+    classDef a fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+    classDef b fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
+    classDef c fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef d fill:#ffedd5,stroke:#ea580c,color:#7c2d12
+    classDef e fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+```
+
+<details>
+<summary><b>Detailed diagram</b></summary>
 
 ```
                            EventBridge Scheduler (daily, cron UTC)
@@ -58,12 +85,14 @@ Scheduler, CodeBuild, S3, SNS.
    CodeBuild ◄── source.zip (Dockerfile + app) in S3   ──►  ECR repository
 ```
 
-See **[ARCHITECTURE.md](ARCHITECTURE.md)** for component-level detail and design
+</details>
+
+See **[ARCHITECTURE.md](SAMPLE_POC/ARCHITECTURE.md)** for component-level detail and design
 rationale.
 
 ---
 
-## Repository layout
+## 📁 Repository layout
 
 ```
 src/                     # build context (zipped to S3, built by CodeBuild)
@@ -90,7 +119,7 @@ Makefile                 # one-command orchestration
 
 ---
 
-## Prerequisites
+## 🚀 Prerequisites
 
 - AWS credentials (this POC uses the `sandbox1` profile by default)
 - Terraform >= 1.5, AWS CLI v2, Python 3, `make`
@@ -98,7 +127,9 @@ Makefile                 # one-command orchestration
 
 ---
 
-## Deploy (one command)
+## 🚀 Deploy (one command)
+
+Run these from the `SAMPLE_POC` folder.
 
 ```bash
 make deploy            # excel + terraform apply + CodeBuild + seed
@@ -123,7 +154,7 @@ make run               # execute the consistency workflow, print report.json
 
 ---
 
-## What "consistent" means
+## 🎯 What "consistent" means
 
 For every query the PostgreSQL and MySQL result sets are compared
 **order-independently**:
@@ -145,10 +176,13 @@ s3://<bucket>/runs/<run_id>/report.json        # aggregated PASS/FAIL summary
 ---
 
 
-## Cost & teardown
+## 💰 Cost & teardown
 
-Idle cost is dominated by the single NAT Gateway (~\$0.045/hr) and Aurora at
-`min_acu` (0.5 ACU x2). To remove everything:
+> [!WARNING]
+> Idle cost is dominated by the single NAT Gateway (~\$0.045/hr) and Aurora at
+> `min_acu` (0.5 ACU x2).
+
+To remove everything:
 
 ```bash
 make destroy
